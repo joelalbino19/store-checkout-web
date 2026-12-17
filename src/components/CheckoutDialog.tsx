@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { tokenizeCard } from '../api/client';
 import { detectBrand, formatCardNumber, formatExpiry } from '../domain/card';
 import type { CardData, Details } from '../domain/types';
@@ -13,6 +13,7 @@ import { useAppDispatch, useAppSelector } from '../store/store';
 import { Button } from './Button';
 import { CardBrandMark } from './CardBrandMark';
 import { Field } from './Field';
+import { Sheet } from './Sheet';
 
 const EMPTY_CARD: CardData = { number: '', holder: '', expiry: '', cvc: '' };
 const INSTALLMENTS = [1, 2, 3, 6, 12, 24, 36];
@@ -28,7 +29,6 @@ const isCardField = (name: keyof FormValues): name is keyof CardData => name in 
 export const CheckoutDialog = () => {
   const dispatch = useAppDispatch();
   const details = useAppSelector(({ checkout }) => checkout.details);
-  const dialog = useRef<HTMLDialogElement>(null);
   const [card, setCard] = useState(EMPTY_CARD);
   const [installments, setInstallments] = useState(1);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -37,12 +37,6 @@ export const CheckoutDialog = () => {
 
   const values: FormValues = { ...card, ...details };
   const brand = detectBrand(card.number);
-
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
 
   const change = (name: keyof FormValues, input: string) => {
     const value = FORMATTERS[name]?.(input) ?? input;
@@ -83,14 +77,10 @@ export const CheckoutDialog = () => {
   };
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="checkout-title"
-      className="sheet flex-col overflow-hidden bg-white text-ink open:flex"
-      onCancel={(event) => {
-        event.preventDefault();
-        dispatch(checkoutClosed());
-      }}
+    <Sheet
+      labelledBy="checkout-title"
+      className="bg-white text-ink"
+      onDismiss={() => dispatch(checkoutClosed())}
     >
       <form noValidate onSubmit={submit} className="flex min-h-0 flex-col">
         <header className="flex items-center justify-between px-5 pt-5 pb-3 sm:px-8">
@@ -211,10 +201,10 @@ export const CheckoutDialog = () => {
             </p>
           )}
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? 'Validando tarjeta…' : 'Ver resumen'}
+            {submitting ? 'Validando tarjeta…' : 'Continuar'}
           </Button>
         </footer>
       </form>
-    </dialog>
+    </Sheet>
   );
 };

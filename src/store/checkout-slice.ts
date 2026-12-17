@@ -6,11 +6,13 @@ import {
   payTransaction,
   syncTransaction,
 } from '../api/client';
-import type { CheckoutSetup, Details, TokenizedCard, Transaction } from '../domain/types';
+import type { Account, CheckoutSetup, Details, TokenizedCard, Transaction } from '../domain/types';
+import { loadSession, login, logout } from './session-slice';
 
 export type Step = 'product' | 'details' | 'summary' | 'result';
 
 export interface CheckoutState {
+  accountId: string | null;
   step: Step;
   productId: string | null;
   quantity: number;
@@ -25,6 +27,7 @@ export interface CheckoutState {
 }
 
 export const initialCheckout: CheckoutState = {
+  accountId: null,
   step: 'product',
   productId: null,
   quantity: 1,
@@ -88,6 +91,16 @@ const showTransaction = (state: CheckoutState, transaction: Transaction): void =
   if (transaction.paymentStarted) state.step = 'result';
 };
 
+const assignAccount = (state: CheckoutState, account: Account | null): CheckoutState => {
+  if (!account || state.accountId === account.id) return state;
+  const isFromAnother = state.accountId !== null;
+  return {
+    ...(isFromAnother ? { ...initialCheckout, productId: state.productId } : state),
+    accountId: account.id,
+    setup: null,
+  };
+};
+
 const checkoutSlice = createSlice({
   name: 'checkout',
   initialState: initialCheckout,
@@ -128,10 +141,17 @@ const checkoutSlice = createSlice({
     transactionCreated: (state, { payload }: PayloadAction<Transaction>) => {
       state.transaction = payload;
     },
-    checkoutFinished: (state) => ({ ...initialCheckout, productId: state.productId }),
+    checkoutFinished: ({ accountId, productId }) => ({
+      ...initialCheckout,
+      accountId,
+      productId,
+    }),
   },
   extraReducers: (builder) =>
     builder
+      .addCase(loadSession.fulfilled, (state, { payload }) => assignAccount(state, payload))
+      .addCase(login.fulfilled, (state, { payload }) => assignAccount(state, payload))
+      .addCase(logout.fulfilled, ({ productId }) => ({ ...initialCheckout, productId }))
       .addCase(loadSetup.pending, (state) => {
         state.error = null;
       })

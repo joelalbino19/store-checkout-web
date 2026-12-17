@@ -1,8 +1,11 @@
 import { Button } from '../components/Button';
 import { CheckoutDialog } from '../components/CheckoutDialog';
 import { ColorPicker } from '../components/ColorPicker';
-import { Logo } from '../components/Logo';
+import { ProductImage } from '../components/ProductImage';
+import { ProductStage } from '../components/ProductStage';
 import { QuantityStepper } from '../components/QuantityStepper';
+import { StoreHeader } from '../components/StoreHeader';
+import { SummaryDialog } from '../components/SummaryDialog';
 import { formatMoney } from '../domain/money';
 import { checkoutOpened, productSelected, quantityChanged } from '../store/checkout-slice';
 import { loadProducts } from '../store/products-slice';
@@ -46,22 +49,11 @@ export const ProductScreen = () => {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-5 lg:px-10">
-      <header className="flex h-14 shrink-0 items-center justify-between lg:h-20">
-        <Logo />
-        <p className="text-sm text-muted">Pago seguro con tarjeta</p>
-      </header>
+      <StoreHeader />
 
       <main className="grid grow content-start gap-x-16 gap-y-4 pb-28 lg:grid-cols-[1.1fr_1fr] lg:content-center lg:items-center lg:pb-12">
         <div className="grid justify-items-center">
-          <img
-            key={product.imageUrl}
-            src={product.imageUrl}
-            alt={`${product.name}, color ${product.color.name.toLowerCase()}`}
-            width={1000}
-            height={1000}
-            fetchPriority="high"
-            className="aspect-square w-full max-w-[min(100%,36dvh)] animate-float object-contain lg:max-w-[min(100%,74dvh)]"
-          />
+          <ProductStage product={product} />
         </div>
 
         <div className="lg:max-w-md">
@@ -75,12 +67,10 @@ export const ProductScreen = () => {
                 onClick={() => dispatch(productSelected(item.id))}
                 className="rounded-xl border border-transparent p-1.5 opacity-60 transition hover:opacity-100 aria-pressed:border-ink aria-pressed:opacity-100"
               >
-                <img
-                  src={item.model === product.model ? product.imageUrl : item.imageUrl}
-                  alt=""
-                  width={1000}
-                  height={1000}
-                  className="aspect-[4/3] w-full object-contain lg:aspect-square"
+                <ProductImage
+                  url={item.model === product.model ? product.imageUrl : item.imageUrl}
+                  sizes="80px"
+                  className="aspect-[4/3] w-full lg:aspect-square"
                 />
               </button>
             ))}
@@ -128,6 +118,7 @@ export const ProductScreen = () => {
         </div>
       </main>
       {step === 'details' && <CheckoutDialog />}
+      {step === 'summary' && <SummaryDialog />}
     </div>
   );
 };

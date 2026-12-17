@@ -8,8 +8,8 @@ interface BackdropProps {
 }
 
 export const Backdrop = ({ header, back, revealed, children }: BackdropProps) => (
-  <div className="flex min-h-dvh flex-col bg-ink text-white">
-    <div className="mx-auto w-full max-w-xl px-5">
+  <div className="flex min-h-0 flex-col overflow-y-auto">
+    <div className="px-5 sm:px-8">
       {header}
       <div
         id="backdrop-details"
@@ -21,7 +21,7 @@ export const Backdrop = ({ header, back, revealed, children }: BackdropProps) =>
         <div className="overflow-hidden">{back}</div>
       </div>
     </div>
-    <div className="mx-auto flex w-full max-w-xl grow animate-rise flex-col rounded-t-[1.75rem] bg-white px-5 pt-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-ink sm:px-8">
+    <div className="flex grow animate-rise flex-col rounded-t-[1.75rem] bg-white px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-ink sm:px-8">
       {children}
     </div>
   </div>

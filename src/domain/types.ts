@@ -1,3 +1,17 @@
+export type AccountRole = 'CUSTOMER' | 'PREMIUM' | 'ADMIN';
+
+export interface Account {
+  id: string;
+  email: string;
+  fullName: string;
+  role: AccountRole;
+}
+
+export interface Credentials {
+  email: string;
+  password: string;
+}
+
 export interface Product {
   id: string;
   model: string;
@@ -58,6 +72,16 @@ export interface CheckoutSetup {
 }
 
 export type TransactionStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'VOIDED' | 'ERROR';
+
+export interface Purchase {
+  id: string;
+  status: TransactionStatus;
+  quantity: number;
+  totalInCents: number;
+  createdAt: string;
+  buyerName: string | null;
+  product: Product;
+}
 
 export interface Transaction {
   id: string;

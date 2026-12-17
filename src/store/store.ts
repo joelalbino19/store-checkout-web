@@ -3,8 +3,15 @@ import { useDispatch, useSelector } from 'react-redux';
 import { checkoutReducer } from './checkout-slice';
 import { restoreCheckout, saveCheckout } from './persistence';
 import { productsReducer } from './products-slice';
+import { purchasesReducer } from './purchases-slice';
+import { sessionReducer } from './session-slice';
 
-const reducer = combineReducers({ products: productsReducer, checkout: checkoutReducer });
+const reducer = combineReducers({
+  session: sessionReducer,
+  products: productsReducer,
+  purchases: purchasesReducer,
+  checkout: checkoutReducer,
+});
 
 export const createStore = () => {
   const store = configureStore({ reducer, preloadedState: { checkout: restoreCheckout() } });

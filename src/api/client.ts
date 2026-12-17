@@ -1,10 +1,13 @@
 import { detectBrand, digitsOf } from '../domain/card';
 import type {
+  Account,
   CardData,
   CheckoutSetup,
+  Credentials,
   CustomerData,
   DeliveryAddress,
   Product,
+  Purchase,
   TokenizedCard,
   Transaction,
 } from '../domain/types';
@@ -17,6 +20,15 @@ const CARD_ERROR = 'No pudimos validar la tarjeta. Revisa los datos e intenta de
 interface ApiFailure {
   code?: string;
   message?: string;
+}
+
+class ApiError extends Error {
+  readonly code?: string;
+
+  constructor({ code, message }: ApiFailure) {
+    super(code && message ? message : UNEXPECTED_ERROR);
+    this.code = code;
+  }
 }
 
 const send = async (url: string, init?: RequestInit): Promise<Response> => {
@@ -37,13 +49,24 @@ const request = async <T>(
     body: init.body && JSON.stringify(init.body),
   });
   if (!response.ok) {
-    const failure = (await response.json().catch(() => ({}))) as ApiFailure;
-    throw new Error(failure.code && failure.message ? failure.message : UNEXPECTED_ERROR);
+    throw new ApiError((await response.json().catch(() => ({}))) as ApiFailure);
   }
   return response.json() as Promise<T>;
 };
 
 export const getProducts = () => request<Product[]>('/products');
+
+const requestSession = async (init?: { method: string; body?: object }) =>
+  (await request<{ account: Account | null }>('/session', init)).account;
+
+export const getSession = () => requestSession();
+
+export const openSession = (credentials: Credentials) =>
+  requestSession({ method: 'POST', body: credentials });
+
+export const closeSession = () => requestSession({ method: 'DELETE' });
+
+export const getPurchases = () => request<Purchase[]>('/transactions');
 
 export const getCheckoutSetup = () => request<CheckoutSetup>('/checkout/setup');
 

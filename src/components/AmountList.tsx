@@ -18,7 +18,7 @@ export const AmountList = ({ product, baseFee, deliveryFee }: AmountListProps) =
       {rows.map(([label, amount]) => (
         <div key={label} className="flex justify-between py-2 text-muted">
           <dt>{label}</dt>
-          <dd>{formatMoney(amount)}</dd>
+          <dd>{amount === 0 ? 'Gratis' : formatMoney(amount)}</dd>
         </div>
       ))}
       <div className="mt-2 flex items-baseline justify-between border-t border-line pt-4 font-semibold">

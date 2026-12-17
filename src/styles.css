@@ -11,11 +11,24 @@
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-rise: rise 0.5s var(--ease-soft) both;
   --animate-float: float 0.6s var(--ease-soft) both;
+  --animate-draw: draw 0.5s 0.15s var(--ease-soft) both;
 
   @keyframes rise {
     from {
       opacity: 0;
       transform: translateY(1.25rem);
+    }
+  }
+
+  @keyframes draw {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      opacity: 0;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
     }
   }
 
