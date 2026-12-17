@@ -1,9 +1,9 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { App } from '../src/App';
 import { createStore } from '../src/store/store';
-import { fakeApi, products, transaction } from './fake-api';
+import { account, admin, fakeApi, products, purchase, setup, transaction } from './fake-api';
 
 const PAYMENT = 'POST /api/v1/transactions/transaction-1/payment';
 const SYNC = 'POST /api/v1/transactions/transaction-1/sync';
@@ -44,7 +44,7 @@ const reachSummary = async () => {
   await user.click(await button('Agregar una unidad'));
   await user.click(await button('Pagar con tarjeta'));
   await fillForm(user);
-  await user.click(await button('Ver resumen'));
+  await user.click(await button('Continuar'));
   await screen.findByRole('heading', { name: 'Resumen' });
   return { user, view };
 };
@@ -54,9 +54,147 @@ const acceptAndPay = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await button(/^Pagar \$/));
 };
 
+const guest = { 'GET /api/v1/session': { body: { account: null } } };
+const UNAUTHENTICATED = {
+  status: 401,
+  body: { code: 'UNAUTHENTICATED', message: 'Inicia sesión para continuar' },
+};
+
+const signIn = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.type(await screen.findByLabelText('Correo'), account.email);
+  await user.type(screen.getByLabelText('Contraseña'), 'secreta');
+  await user.click(await button('Ingresar'));
+};
+
 describe('App', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
+
+  it('asks guests to sign in before paying and continues the purchase', async () => {
+    const api = fakeApi(guest);
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    open();
+    expect(await button('Ingresar')).toBeVisible();
+    await user.click(await button('Pagar con tarjeta'));
+    expect(await screen.findByText('Después continúas con tu compra.')).toBeVisible();
+
+    await user.click(await button('Volver a la tienda'));
+    await user.click(await button('Pagar con tarjeta'));
+    await signIn(user);
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(api.callsTo('POST /api/v1/session')[0]!.body).toEqual({
+      email: account.email,
+      password: 'secreta',
+    });
+    expect(JSON.stringify(localStorage)).not.toContain('secreta');
+  });
+
+  it('explains wrong credentials and offers the demo accounts', async () => {
+    const api = fakeApi({
+      ...guest,
+      'POST /api/v1/session': {
+        status: 401,
+        body: { code: 'INVALID_CREDENTIALS', message: 'El correo o la contraseña no coinciden' },
+      },
+    });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    open();
+    await user.click(await button('Ingresar'));
+    await signIn(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('no coinciden');
+
+    api.handlers['POST /api/v1/session'] = { body: { account: admin } };
+    await user.click(await button(/^Administrador/));
+    expect(await button('Mis compras')).toBeVisible();
+    expect(api.callsTo('POST /api/v1/session')[1]!.body.email).toBe(admin.email);
+  });
+
+  it('lists the purchases of the account and signs out', async () => {
+    const api = fakeApi();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    open();
+    await user.click(await button('Mis compras'));
+    expect(await screen.findByText('2 × Audífonos Aura')).toBeVisible();
+    expect(screen.getByText('Camila Cliente · Cuenta cliente')).toBeVisible();
+    expect(screen.getByText('Pagada')).toBeVisible();
+    expect(screen.queryByText('Compró Camila Cliente')).not.toBeInTheDocument();
+
+    api.handlers['GET /api/v1/transactions'] = { body: [] };
+    await user.click(await button('Ir a la tienda'));
+    await user.click(await button('Mis compras'));
+    await user.click(await button('Ver productos'));
+    await user.click(await button('Salir'));
+    expect(await button('Ingresar')).toBeVisible();
+    expect(api.callsTo('DELETE /api/v1/session')).toHaveLength(1);
+  });
+
+  it('shows the admin who bought and recovers from a failure', async () => {
+    const api = fakeApi({
+      'GET /api/v1/session': { body: { account: admin } },
+      'GET /api/v1/transactions': { status: 500 },
+    });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    open();
+    await user.click(await button('Mis compras'));
+    const retry = await button('Reintentar');
+    api.handlers['GET /api/v1/transactions'] = { body: [purchase('DECLINED')] };
+    await user.click(retry);
+    expect(await screen.findByText('Compró Camila Cliente')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Compras de la tienda' })).toBeVisible();
+    expect(screen.getByText('Rechazada')).toBeVisible();
+  });
+
+  it('asks to sign in again when the session ends and keeps the progress', async () => {
+    const api = fakeApi();
+    const { user } = await reachSummary();
+    api.handlers['POST /api/v1/customers'] = UNAUTHENTICATED;
+    await acceptAndPay(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión terminó');
+
+    await signIn(user);
+    expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeVisible();
+  });
+
+  it('does not show the progress of one account to another', async () => {
+    const api = fakeApi();
+    const { view } = await reachSummary();
+    view.unmount();
+    api.handlers['GET /api/v1/session'] = { body: { account: admin } };
+    open();
+
+    expect(await screen.findByRole('heading', { name: 'Audífonos Aura' })).toBeVisible();
+    expect(localStorage.getItem('store-checkout')).not.toContain('Calle 93');
+  });
+
+  it('shows the summary as a modal over the store and returns with Escape', async () => {
+    fakeApi();
+    await reachSummary();
+    expect(screen.getByRole('dialog', { name: 'Resumen' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Audífonos Aura' })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab' });
+    expect(screen.getByRole('dialog', { name: 'Resumen' })).toBeVisible();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(await screen.findByRole('dialog', { name: 'Pago y entrega' })).toBeVisible();
+  });
+
+  it('shows the free delivery of premium accounts', async () => {
+    fakeApi({
+      'GET /api/v1/checkout/setup': {
+        body: { ...setup, fees: { ...setup.fees, deliveryFeeInCents: 0 } },
+      },
+    });
+    await reachSummary();
+
+    expect(screen.getByText('Gratis')).toBeVisible();
+    expect(screen.getByText(/202\.500/, { selector: 'dd' })).toBeVisible();
+  });
+
+  it('keeps the store open when the session cannot be checked', async () => {
+    fakeApi({ 'GET /api/v1/session': { status: 500 } });
+    open();
+    expect(await button('Ingresar')).toBeVisible();
+  });
 
   it('shows the products with their stock and limits the quantity', async () => {
     fakeApi();
@@ -101,7 +239,7 @@ describe('App', () => {
 
     await user.click(await button('Pagar con tarjeta'));
     await fillForm(user);
-    await user.click(await button('Ver resumen'));
+    await user.click(await button('Continuar'));
     expect(await screen.findByText('Color lila')).toBeVisible();
     await acceptAndPay(user);
     await waitFor(() => expect(api.callsTo('POST /api/v1/transactions')).toHaveLength(1));
@@ -130,7 +268,7 @@ describe('App', () => {
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     open();
     await user.click(await button('Pagar con tarjeta'));
-    await user.click(await button('Ver resumen'));
+    await user.click(await button('Continuar'));
 
     const number = screen.getByLabelText('Número de tarjeta');
     expect(number).toHaveFocus();
@@ -229,7 +367,8 @@ describe('App', () => {
     view.unmount();
     open();
 
-    expect(screen.getByRole('heading', { name: 'Resumen' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Recuperando tu compra…');
+    expect(await screen.findByRole('heading', { name: 'Resumen' })).toBeVisible();
     expect(screen.getByText('Termina en 4242')).toBeVisible();
     expect(await screen.findByText('2 ×', { exact: false })).toBeVisible();
   });
@@ -258,6 +397,33 @@ describe('App', () => {
     expect(screen.getByLabelText('Número de tarjeta')).toHaveValue('');
   });
 
+  it.each([
+    ['DECLINED', 'Tu tarjeta fue rechazada', 'Intentar con otra tarjeta'],
+    ['VOIDED', 'El pago fue anulado', 'Intentar de nuevo'],
+    ['ERROR', 'No pudimos completar el pago', 'Intentar de nuevo'],
+  ] as const)('explains a payment that ended as %s', async (status, title, retry) => {
+    fakeApi({
+      [PAYMENT]: { body: { ...transaction(status), statusMessage: 'Fondos insuficientes' } },
+    });
+    const { user } = await reachSummary();
+    await acceptAndPay(user);
+
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible();
+    expect(screen.getByText('Fondos insuficientes')).toBeVisible();
+    expect(await button(retry)).toBeVisible();
+    expect(screen.queryByText(/Volverás automáticamente/)).not.toBeInTheDocument();
+  });
+
+  it('opens the purchases after an approved payment', async () => {
+    fakeApi({ [PAYMENT]: { body: transaction('APPROVED') } });
+    const { user } = await reachSummary();
+    await acceptAndPay(user);
+
+    expect(await screen.findByText('Calle 93 # 11-27, Bogotá')).toBeVisible();
+    await user.click(await button('Ver mis compras'));
+    expect(await screen.findByRole('heading', { name: 'Mis compras' })).toBeVisible();
+  });
+
   it('shows the API error and allows paying again', async () => {
     const api = fakeApi({
       'POST /api/v1/transactions': {
@@ -282,17 +448,17 @@ describe('App', () => {
     await user.click(await button('Pagar con tarjeta'));
     await fillForm(user);
     await user.selectOptions(screen.getByLabelText('Cuotas'), '3');
-    await user.click(await button('Ver resumen'));
+    await user.click(await button('Continuar'));
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos validar la tarjeta');
 
     api.handlers[TOKENS] = () => Promise.reject(new TypeError('fetch failed'));
-    await user.click(await button('Ver resumen'));
+    await user.click(await button('Continuar'));
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('No pudimos conectarnos'),
     );
 
     api.handlers[TOKENS] = { body: { data: { id: 'card-token' } } };
-    await user.click(await button('Ver resumen'));
+    await user.click(await button('Continuar'));
     expect(await screen.findByText('3 cuotas')).toBeVisible();
     await user.click(await button('Volver a los datos'));
     expect(await screen.findByRole('dialog')).toBeVisible();
@@ -306,7 +472,7 @@ describe('App', () => {
     open();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal');
-    api.handlers['GET /api/v1/checkout/setup'] = { body: (await import('./fake-api')).setup };
+    api.handlers['GET /api/v1/checkout/setup'] = { body: setup };
     await user.click(await button('Reintentar'));
     expect(await button(/^Pagar \$/)).toBeVisible();
   });

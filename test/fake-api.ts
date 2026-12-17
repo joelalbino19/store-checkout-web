@@ -1,4 +1,25 @@
-import type { CheckoutSetup, Product, Transaction, TransactionStatus } from '../src/domain/types';
+import type {
+  Account,
+  CheckoutSetup,
+  Product,
+  Purchase,
+  Transaction,
+  TransactionStatus,
+} from '../src/domain/types';
+
+export const account: Account = {
+  id: 'account-1',
+  email: 'cliente@nodo.test',
+  fullName: 'Camila Cliente',
+  role: 'CUSTOMER',
+};
+
+export const admin: Account = {
+  id: 'account-3',
+  email: 'admin@nodo.test',
+  fullName: 'Andrea Admin',
+  role: 'ADMIN',
+};
 
 export const products: Product[] = [
   {
@@ -66,6 +87,16 @@ export const transaction = (
   product: products[0]!,
 });
 
+export const purchase = (status: TransactionStatus = 'APPROVED'): Purchase => ({
+  id: `purchase-${status}`,
+  status,
+  quantity: 2,
+  totalInCents: 21450000,
+  createdAt: '2026-01-15T17:00:00.000Z',
+  buyerName: account.fullName,
+  product: products[0]!,
+});
+
 interface Reply {
   status?: number;
   body?: unknown;
@@ -74,6 +105,10 @@ interface Reply {
 type Handler = Reply | (() => Reply | Promise<Reply>);
 
 const defaults: Record<string, Handler> = {
+  'GET /api/v1/session': { body: { account } },
+  'POST /api/v1/session': { body: { account } },
+  'DELETE /api/v1/session': { body: { account: null } },
+  'GET /api/v1/transactions': { body: [purchase()] },
   'GET /api/v1/products': { body: products },
   'GET /api/v1/checkout/setup': { body: setup },
   'POST https://gateway.test/tokens/cards': { body: { data: { id: 'card-token' } } },
