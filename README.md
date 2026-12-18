@@ -4,6 +4,17 @@ Aplicación web de una tienda con checkout de pago con tarjeta de crédito. Cons
 
 React 19, TypeScript, Redux Toolkit, Tailwind CSS 4, Three.js, Vite y Jest.
 
+## En línea
+
+| Qué | Enlace |
+|---|---|
+| Tienda | https://web-store-nodo.duckdns.org |
+| API | https://api-store-nodo.duckdns.org/api/v1 |
+| Swagger | https://api-store-nodo.duckdns.org/docs |
+| OpenAPI en JSON, importable en Postman | https://api-store-nodo.duckdns.org/docs-json |
+
+`web-store-nodo.duckdns.org` redirige a la tienda en CloudFront (https://d33aw5ocjw59ac.cloudfront.net), que también responde `/api` y `/docs`. Los pagos usan el Sandbox de la pasarela: solo funcionan con tarjetas de prueba.
+
 ## Ejecución local
 
 Requisitos: Node.js 20.19 o superior y la API en `http://localhost:3000`.
@@ -85,7 +96,7 @@ npm test
 npm run test:cov
 ```
 
-73 pruebas con Jest y Testing Library. El umbral mínimo de 80% se exige en la configuración.
+74 pruebas con Jest y Testing Library. El umbral mínimo de 80% se exige en la configuración.
 
 | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|
