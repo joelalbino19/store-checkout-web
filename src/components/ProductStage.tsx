@@ -98,7 +98,7 @@ export const ProductStage = ({ product }: { product: Product }) => {
         onPointerUp={drop}
         onPointerCancel={drop}
         onKeyDown={turnWithKeys}
-        className="aspect-square cursor-grab touch-pan-y rounded-3xl select-none active:cursor-grabbing"
+        className="aspect-square cursor-grab touch-none rounded-3xl select-none active:cursor-grabbing"
       >
         <ProductImage
           key={product.imageUrl}
