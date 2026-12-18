@@ -63,7 +63,8 @@ export const pay = createAsyncThunk<Transaction, void, ThunkConfig>(
     if (!card || !productId || !idempotencyKey) throw new Error('Completa los datos de pago');
 
     const { fullName, email, phone, ...delivery } = details;
-    const customerId = state.customerId ?? (await createCustomer({ fullName, email, phone })).id;
+    const customerId =
+      state.customerId ?? (await createCustomer({ fullName, email, phone }, idempotencyKey)).id;
     dispatch(customerRegistered(customerId));
 
     const transaction =

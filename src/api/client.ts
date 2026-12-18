@@ -70,8 +70,12 @@ export const getPurchases = () => request<Purchase[]>('/transactions');
 
 export const getCheckoutSetup = () => request<CheckoutSetup>('/checkout/setup');
 
-export const createCustomer = (customer: CustomerData) =>
-  request<{ id: string }>('/customers', { method: 'POST', body: customer });
+export const createCustomer = (customer: CustomerData, idempotencyKey: string) =>
+  request<{ id: string }>('/customers', {
+    method: 'POST',
+    body: customer,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
 
 export interface NewTransaction {
   idempotencyKey: string;

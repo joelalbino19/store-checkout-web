@@ -72,9 +72,11 @@ La foto es la vista inicial. Al interactuar se muestra un modelo 3D, recreado a 
 
 ## Despliegue
 
-El `Dockerfile` compila la aplicación y la sirve con Caddy. El `Caddyfile` gestiona el certificado HTTPS, agrega los encabezados de seguridad (CSP, HSTS y otros) y envía `/api` y `/docs` a la API.
+La web se publica en un bucket S3 privado y se sirve con CloudFront, que agrega HTTPS y los encabezados de seguridad (CSP, HSTS y otros) y envía `/api` y `/docs` a la API en la misma dirección. Así la cookie de sesión nunca sale del mismo sitio.
 
-Los pasos completos están en el [README de la API](https://github.com/joelalbino19/store-checkout-api#despliegue).
+Cada `push` a `main` ejecuta en GitHub Actions el lint, las pruebas con cobertura, la compilación y `npm audit`. Si todo pasa, sube la compilación a S3 con caché larga para los archivos con huella y sin caché para `index.html`, y renueva la caché de CloudFront. GitHub obtiene credenciales temporales por OIDC, sin llaves guardadas.
+
+La infraestructura y la puesta en marcha están en el [README de la API](https://github.com/joelalbino19/store-checkout-api#despliegue).
 
 ## Pruebas
 

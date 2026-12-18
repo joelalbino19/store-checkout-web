@@ -441,6 +441,23 @@ describe('App', () => {
     expect(api.callsTo('POST /api/v1/customers')).toHaveLength(1);
   });
 
+  it('repeats a failed attempt with the same idempotency key', async () => {
+    const api = fakeApi({ 'POST /api/v1/customers': { status: 500, body: {} } });
+    const { user } = await reachSummary();
+    await acceptAndPay(user);
+    expect(await screen.findByRole('alert')).toBeVisible();
+
+    api.handlers['POST /api/v1/customers'] = { body: { id: 'customer-1' } };
+    await user.click(await button(/^Pagar \$/));
+    expect(await screen.findByRole('heading', { name: 'Pago aprobado' })).toBeVisible();
+    const keys = [
+      ...api.callsTo('POST /api/v1/customers'),
+      ...api.callsTo('POST /api/v1/transactions'),
+    ].map(({ headers }) => headers['Idempotency-Key']);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+  });
+
   it('reports an invalid card and connection failures', async () => {
     const api = fakeApi({ [TOKENS]: { status: 422, body: {} } });
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
